@@ -28,6 +28,7 @@
   const languagesCard = document.getElementById("languagesCard");
   const filterTabs = document.getElementById("filterTabs");
   const appsGrid = document.getElementById("appsGrid");
+  const appsSeeAllBtn = document.getElementById("appsSeeAll");
   const skillsGrid = document.getElementById("skillsGrid");
   const contactMethods = document.getElementById("contactMethods");
   const detailModal = document.getElementById("detailModal");
@@ -350,11 +351,23 @@
     requestAnimationFrame(updateFilterIndicator);
   }
 
+  // Phones show this many apps in the page; the rest open in the full-screen list.
+  // Keep in sync with the .apps-grid rule in styles.css
+  const PHONE_APPS_LIMIT = 4;
+
+  function getFilteredApps() {
+    return state.activeFilter === "all"
+      ? PORTFOLIO_DATA.apps
+      : PORTFOLIO_DATA.apps.filter((app) => app.category === state.activeFilter);
+  }
+
   function renderApps(animate = false) {
-    const filtered =
-      state.activeFilter === "all"
-        ? PORTFOLIO_DATA.apps
-        : PORTFOLIO_DATA.apps.filter((app) => app.category === state.activeFilter);
+    const filtered = getFilteredApps();
+
+    if (appsSeeAllBtn) {
+      appsSeeAllBtn.hidden = filtered.length <= PHONE_APPS_LIMIT;
+      appsSeeAllBtn.textContent = `${t("seeAllApps")} (${filtered.length})`;
+    }
 
     appsGrid.innerHTML = filtered
       .map((app, index) => {
@@ -437,6 +450,7 @@
   // Full-Screen Detail Modal (Workplace & Technical Stack)
   function showModal() {
     if (!detailModal) return;
+    modalBody.scrollTop = 0;
     detailModal.classList.add("open");
     detailModal.setAttribute("aria-hidden", "false");
     document.body.classList.add("modal-open");
@@ -539,6 +553,38 @@
     showModal();
   }
 
+  function openAppsModal() {
+    const apps = getFilteredApps();
+    const activeTab = PORTFOLIO_DATA.filterTabs.find((tab) => tab.id === state.activeFilter);
+
+    modalKicker.textContent = t("apps.kicker");
+    modalTitle.textContent =
+      state.activeFilter === "all" ? t("apps.title") : activeTab.label[state.lang];
+    modalSubtitle.textContent = `${t("modal.total")}: ${apps.length}`;
+
+    modalBody.innerHTML = `
+      <div class="modal-app-list">
+        ${apps
+          .map(
+            (app) => `
+          <a href="${escapeHtml(app.url)}" target="_blank" rel="noopener noreferrer" class="modal-app-row">
+            <span class="modal-app-row-top">
+              <span class="modal-app-row-name">${escapeHtml(app.name)}</span>
+              <span class="modal-app-row-link">${escapeHtml(app.linkType === "repo" ? t("viewRepo") : t("viewApp"))} ↗</span>
+            </span>
+            <span class="modal-app-row-desc">${escapeHtml(app.description[state.lang])}</span>
+            <span class="modal-app-row-stack">${escapeHtml(app.stack.join(" · "))}</span>
+          </a>
+        `
+          )
+          .join("")}
+      </div>
+    `;
+
+    showModal();
+  }
+
+  if (appsSeeAllBtn) appsSeeAllBtn.addEventListener("click", openAppsModal);
   if (modalCloseBtn) modalCloseBtn.addEventListener("click", closeModal);
   if (modalBackdrop) modalBackdrop.addEventListener("click", closeModal);
   window.addEventListener("keydown", (e) => {
